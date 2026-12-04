@@ -23,6 +23,7 @@ import {
   Tabs,
 } from '../../components/ui';
 import { formatDate } from '../../lib/utils';
+import { USER_TYPE_LABELS, userTypeOf } from '../../shared/userType';
 import type { StudentProfile, User } from '../../types';
 
 type DetailTab = 'overview' | 'academics' | 'assessment' | 'career' | 'development';
@@ -32,7 +33,7 @@ export default function AdminStudents() {
   const { push } = useToast();
   const [search, setSearch] = useState('');
   const [course, setCourse] = useState('all');
-  const [year, setYear] = useState('all');
+  const [userType, setUserType] = useState('all');
   const [status, setStatus] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab>('overview');
@@ -60,7 +61,7 @@ export default function AdminStudents() {
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
       .filter((entry) => {
         if (course !== 'all' && entry.profile.course !== course) return false;
-        if (year !== 'all' && String(entry.profile.yearLevel) !== year) return false;
+        if (userType !== 'all' && userTypeOf(entry.profile) !== userType) return false;
         if (status !== 'all' && entry.user.status !== status) return false;
         if (search) {
           const haystack = `${entry.profile.firstName} ${entry.profile.lastName} ${entry.user.email} ${entry.profile.course}`.toLowerCase();
@@ -68,7 +69,7 @@ export default function AdminStudents() {
         }
         return true;
       });
-  }, [data, search, course, year, status]);
+  }, [data, search, course, userType, status]);
 
   if (loading || !data) return <Spinner label="Loading student accounts" />;
   if (error) return <EmptyState icon={Users} title="Could not load students" description={error} />;
@@ -108,9 +109,10 @@ export default function AdminStudents() {
             <option value="all">All courses</option>
             {courses.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
           </Select>
-          <Select value={year} onChange={(event) => setYear(event.target.value)}>
-            <option value="all">All year levels</option>
-            {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>Year {level}</option>)}
+          <Select value={userType} onChange={(event) => setUserType(event.target.value)}>
+            <option value="all">All classifications</option>
+            <option value="fourth_year">{USER_TYPE_LABELS.fourth_year}</option>
+            <option value="graduate">{USER_TYPE_LABELS.graduate}</option>
           </Select>
           <Select value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="all">All statuses</option>
@@ -125,7 +127,7 @@ export default function AdminStudents() {
         <div className="overflow-x-auto">
           {rows.length === 0 ? (
             <div className="p-5">
-              <EmptyState icon={Search} title="No students match these filters" description="Clear the search or adjust course, year level and status." />
+              <EmptyState icon={Search} title="No students match these filters" description="Clear the search or adjust course, classification and status." />
             </div>
           ) : (
             <table className="w-full min-w-[900px] text-left text-sm">
@@ -155,7 +157,14 @@ export default function AdminStudents() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-ink-muted">{profile.course}<span className="block text-[11px] text-ink-subtle">Year {profile.yearLevel}</span></td>
+                    <td className="px-4 py-3 text-xs text-ink-muted">
+                      {profile.course}
+                      <span className="mt-0.5 block text-[11px] text-ink-subtle">
+                        {userTypeOf(profile) === 'graduate'
+                          ? `Graduate${profile.graduationYear ? ` · ${profile.graduationYear}` : ''}`
+                          : 'Year 4'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-xs">
                       {academic.cumulativeAverage === null ? <span className="text-ink-subtle">No verified average</span> : <span className="font-semibold text-ink">{academic.cumulativeAverage}</span>}
                     </td>
@@ -196,7 +205,11 @@ export default function AdminStudents() {
         open={Boolean(selected)}
         onClose={() => setSelectedId(null)}
         title={selected ? `${selected.firstName} ${selected.lastName}` : 'Student'}
-        description={selected ? `${selected.course} · Year ${selected.yearLevel} · ${selected.institution}` : undefined}
+        description={
+          selected
+            ? `${USER_TYPE_LABELS[userTypeOf(selected)]} · ${selected.course}${userTypeOf(selected) === 'graduate' && selected.graduationYear ? ` · ${selected.graduationYear}` : ''} · ${selected.institution}`
+            : undefined
+        }
         size="xl"
       >
         {selected && selectedUser ? (
@@ -221,7 +234,8 @@ export default function AdminStudents() {
                   <p className="flex justify-between text-ink-muted"><span>Status</span><Badge tone={selectedUser.status === 'active' ? 'success' : 'danger'}>{selectedUser.status}</Badge></p>
                   <p className="flex justify-between text-ink-muted"><span>Created</span><span className="text-ink">{formatDate(selectedUser.createdAt)}</span></p>
                   <p className="flex justify-between text-ink-muted"><span>Last sign-in</span><span className="text-ink">{formatDate(selectedUser.lastLoginAt)}</span></p>
-                  <p className="flex justify-between text-ink-muted"><span>Account type</span><span className="text-ink">{selectedUser.email.endsWith('.demo') ? 'Seeded demo student' : 'Registered student'}</span></p>
+                  <p className="flex justify-between text-ink-muted"><span>Classification</span><span className="text-ink">{USER_TYPE_LABELS[userTypeOf(selected)]}</span></p>
+                  <p className="flex justify-between text-ink-muted"><span>Account type</span><span className="text-ink">{selectedUser.email.endsWith('.demo') ? 'Seeded demo account' : 'Registered account'}</span></p>
                 </div>
                 <div className="space-y-3 rounded-lg border border-line p-3 text-xs">
                   <p className="font-semibold text-ink">Profile</p>

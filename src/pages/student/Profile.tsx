@@ -6,6 +6,8 @@ import { useToast } from '../../contexts/ToastContext';
 import { dataAdapter } from '../../services';
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Select, Spinner, Textarea } from '../../components/ui';
 import { formatDate, initials } from '../../lib/utils';
+import { EMPLOYMENT_OPTIONS, USER_TYPE_LABELS, userTypeOf } from '../../shared/userType';
+import type { EmploymentStatus, UserType } from '../../types';
 
 interface ProfileForm {
   firstName: string;
@@ -15,7 +17,9 @@ interface ProfileForm {
   address: string;
   institution: string;
   course: string;
-  yearLevel: number;
+  userType: UserType;
+  graduationYear: number;
+  employmentStatus: EmploymentStatus;
   academicHistory: string;
   professionalSummary: string;
   careerObjective: string;
@@ -54,7 +58,9 @@ export default function StudentProfile() {
       address: profile.address ?? '',
       institution: profile.institution,
       course: profile.course,
-      yearLevel: profile.yearLevel,
+      userType: userTypeOf(profile),
+      graduationYear: profile.graduationYear ?? new Date().getFullYear() - 1,
+      employmentStatus: profile.employmentStatus ?? 'seeking',
       academicHistory: profile.academicHistory ?? '',
       professionalSummary: profile.professionalSummary ?? '',
       careerObjective: profile.careerObjective ?? '',
@@ -93,7 +99,10 @@ export default function StudentProfile() {
           address: form.address.trim() || null,
           institution: form.institution.trim(),
           course: form.course.trim(),
-          yearLevel: Number(form.yearLevel),
+          yearLevel: 4,
+          userType: form.userType,
+          graduationYear: form.userType === 'graduate' ? Number(form.graduationYear) : null,
+          employmentStatus: form.userType === 'graduate' ? form.employmentStatus : null,
           academicHistory: form.academicHistory.trim() || null,
           professionalSummary: form.professionalSummary.trim() || null,
           careerObjective: form.careerObjective.trim() || null,
@@ -133,8 +142,13 @@ export default function StudentProfile() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Student profile"
-        description="This information feeds your resume, portfolio and career validation. You control what the public portfolio shows."
+        eyebrow={USER_TYPE_LABELS[form.userType]}
+        title={form.userType === 'graduate' ? 'Graduate professional profile' : 'Fourth-year student profile'}
+        description={
+          form.userType === 'graduate'
+            ? 'Your completed degree, evidence and career direction feed your resume, portfolio and professional assessment. You control what the public portfolio shows.'
+            : 'This information feeds your resume, portfolio and career validation. You control what the public portfolio shows.'
+        }
         actions={<Button icon={Save} loading={saving} onClick={() => void handleSave()}>Save profile</Button>}
       />
 
@@ -188,20 +202,48 @@ export default function StudentProfile() {
               <Input value={form.address} onChange={(event) => set('address', event.target.value)} placeholder="City, country" />
             </Field>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Institution" required className="sm:col-span-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Institution" required>
                 <Input value={form.institution} onChange={(event) => set('institution', event.target.value)} />
               </Field>
-              <Field label="Year level" required>
-                <Select value={form.yearLevel} onChange={(event) => set('yearLevel', Number(event.target.value))}>
-                  {[1, 2, 3, 4, 5].map((year) => <option key={year} value={year}>{year === 5 ? '5+' : `Year ${year}`}</option>)}
-                </Select>
+              <Field label="Course / program" required>
+                <Input value={form.course} onChange={(event) => set('course', event.target.value)} />
               </Field>
             </div>
 
-            <Field label="Course / program" required>
-              <Input value={form.course} onChange={(event) => set('course', event.target.value)} />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Classification" required hint="selects your dashboard and assessment">
+                <Select value={form.userType} onChange={(event) => set('userType', event.target.value as UserType)}>
+                  <option value="fourth_year">{USER_TYPE_LABELS.fourth_year}</option>
+                  <option value="graduate">{USER_TYPE_LABELS.graduate}</option>
+                </Select>
+              </Field>
+              {form.userType === 'graduate' ? (
+                <Field label="Year degree completed" required>
+                  <Input
+                    type="number"
+                    min={1980}
+                    max={new Date().getFullYear()}
+                    value={form.graduationYear}
+                    onChange={(event) => set('graduationYear', Number(event.target.value))}
+                  />
+                </Field>
+              ) : (
+                <Field label="Year level" hint="fourth-year accounts are fixed at Year 4">
+                  <Input value="Year 4" disabled readOnly />
+                </Field>
+              )}
+            </div>
+
+            {form.userType === 'graduate' ? (
+              <Field label="Employment status" hint="optional context — no work experience is required">
+                <Select value={form.employmentStatus} onChange={(event) => set('employmentStatus', event.target.value as EmploymentStatus)}>
+                  {EMPLOYMENT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
           </div>
         </Card>
 

@@ -13,6 +13,10 @@ const LandingPage = lazy(() => import('./pages/Landing'));
 const LoginPage = lazy(() => import('./pages/Login'));
 const RegisterPage = lazy(() => import('./pages/Register'));
 const PublicPortfolioPage = lazy(() => import('./pages/PublicPortfolio'));
+const AboutPage = lazy(() => import('./pages/About'));
+const PlatformPage = lazy(() => import('./pages/Platform'));
+const JourneyPage = lazy(() => import('./pages/Journey'));
+const DeploymentPage = lazy(() => import('./pages/Deployment'));
 const NotFoundPage = lazy(() => import('./pages/NotFound'));
 
 const StudentDashboard = lazy(() => import('./pages/student/Dashboard'));
@@ -59,7 +63,10 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/portfolio/:slug" element={<PublicPortfolioPage />} />
-        <Route path="/about/modes" element={<LandingPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/platform" element={<PlatformPage />} />
+        <Route path="/journey" element={<JourneyPage />} />
+        <Route path="/deployment" element={<DeploymentPage />} />
 
         <Route
           path="/app"

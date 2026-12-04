@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { StaticAdapter } from '../src/services/staticAdapter';
+import { migrateStaticDatabase } from '../src/services/staticMigrations';
+import { createSeedDatabase } from '../src/data/seed';
 import { DataError } from '../src/services/types';
 
 /** Minimal localStorage shim so the browser adapter can run under the node test environment. */
@@ -115,9 +117,35 @@ describe('Static mode adapter', () => {
         lastName: 'Lee',
         institution: 'Northbridge Institute of Technology',
         course: 'BS IT',
-        yearLevel: 1,
+        userType: 'fourth_year',
+        yearLevel: 4,
       }),
     ).rejects.toThrow(/valid email/i);
+
+    await expect(
+      adapter.auth.signUp({
+        email: 'first.year@example.edu',
+        password: 'Student123!',
+        firstName: 'First',
+        lastName: 'Year',
+        institution: 'Northbridge Institute of Technology',
+        course: 'BS IT',
+        userType: 'fourth_year',
+        yearLevel: 1,
+      }),
+    ).rejects.toThrow(/fourth-year/i);
+
+    await expect(
+      adapter.auth.signUp({
+        email: 'grad.incomplete@example.edu',
+        password: 'Student123!',
+        firstName: 'Grad',
+        lastName: 'Incomplete',
+        institution: 'Northbridge Institute of Technology',
+        course: 'BS IT',
+        userType: 'graduate',
+      }),
+    ).rejects.toThrow(/graduation year/i);
 
     const created = await adapter.auth.signUp({
       email: 'sam.lee@example.edu',
@@ -126,7 +154,8 @@ describe('Static mode adapter', () => {
       lastName: 'Lee',
       institution: 'Northbridge Institute of Technology',
       course: 'BS IT',
-      yearLevel: 1,
+      userType: 'fourth_year',
+      yearLevel: 4,
     });
     expect(created.role).toBe('student');
     const visibleUsers = await adapter.list('users');
@@ -164,5 +193,35 @@ describe('Static mode adapter', () => {
     });
     const updated = await admin.adapter.get('certifications', certification.id);
     expect(updated?.status).toBe('verified');
+  });
+});
+
+describe('static storage migration', () => {
+  it('adds graduate domains and the graduate instrument without deleting records', () => {
+    const seed = createSeedDatabase();
+    const database = seed.tables;
+    // Simulate a database created before the classification existed.
+    database.competencyDomains = database.competencyDomains.filter((domain) => !domain.id.startsWith('dom_grad_'));
+    database.questionnaires = database.questionnaires.filter((entry) => entry.id !== 'qn_grad_professional');
+    database.questionnaireVersions = database.questionnaireVersions.filter((entry) => entry.id !== 'qnv_grad_professional_v1');
+    database.questions = database.questions.filter((entry) => entry.questionnaireId !== 'qn_grad_professional');
+    database.answerOptions = database.answerOptions.filter((entry) => !entry.questionId.includes('qn_grad_professional'));
+    database.studentProfiles.forEach((profile) => {
+      delete (profile as { userType?: string }).userType;
+    });
+    const projectsBefore = database.projects.length;
+    const gradesBefore = database.grades.length;
+
+    expect(migrateStaticDatabase(database)).toBe(true);
+
+    expect(database.competencyDomains.filter((domain) => domain.id.startsWith('dom_grad_'))).toHaveLength(15);
+    expect(database.questionnaires.some((entry) => entry.id === 'qn_grad_professional')).toBe(true);
+    expect(database.questionnaireVersions.some((entry) => entry.id === 'qnv_grad_professional_v1')).toBe(true);
+    expect(database.questions.filter((question) => question.questionnaireId === 'qn_grad_professional')).toHaveLength(15);
+    expect(database.studentProfiles.every((profile) => profile.userType === 'fourth_year')).toBe(true);
+    expect(database.projects.length).toBe(projectsBefore);
+    expect(database.grades.length).toBe(gradesBefore);
+    // Running it again is a no-op.
+    expect(migrateStaticDatabase(database)).toBe(false);
   });
 });

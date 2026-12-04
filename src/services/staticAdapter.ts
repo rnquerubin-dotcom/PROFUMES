@@ -59,6 +59,10 @@ import {
  * no protection against a user editing their own local storage.
  */
 
+import { validateRegistration } from '../shared/registration';
+import { migrateStaticDatabase } from './staticMigrations';
+import { mapGraduateScoresToCore, withCoreMappedScores } from '../data/graduateAssessment';
+
 const STORAGE_KEY = 'profumes.static.v1';
 const SESSION_DAYS = 7;
 
@@ -189,6 +193,7 @@ export class StaticAdapter implements DataAdapter {
         const parsed = JSON.parse(raw) as PersistedState;
         if (parsed?.database) {
           this.state = parsed;
+          if (migrateStaticDatabase(parsed.database)) this.persist();
           return;
         }
       } catch {
@@ -585,7 +590,7 @@ export class StaticAdapter implements DataAdapter {
 
     const { competencies } = evaluateCompetencies({
       domains: database.competencyDomains,
-      assessmentDomainScores: latestResult?.domainScores ?? [],
+      assessmentDomainScores: withCoreMappedScores(latestResult?.domainScores ?? [], database.competencyDomains),
       selfLevels: existing.map((entry) => ({ domainId: entry.domainId, level: entry.selfLevel })),
       projectDomainIds: completedProjects.flatMap((project) => project.domainIds ?? []),
       certificationDomainIds: certifications.flatMap((certification) =>
@@ -696,10 +701,8 @@ export class StaticAdapter implements DataAdapter {
 
       case 'student.register': {
         const input = payload as unknown as SignUpInput;
-        if (!emailLooksValid(input.email)) throw new DataError('Enter a valid email address.', 422);
-        if (!input.firstName?.trim() || !input.lastName?.trim()) throw new DataError('First and last name are required.', 422);
-        if (!input.institution?.trim() || !input.course?.trim()) throw new DataError('Institution and course are required.', 422);
-        validatePassword(input.password);
+        const registrationError = validateRegistration(input);
+        if (registrationError) throw new DataError(registrationError, 422);
         if (database.users.some((entry) => entry.email.toLowerCase() === input.email.trim().toLowerCase())) {
           throw new DataError('An account with this email already exists.', 409);
         }
@@ -722,7 +725,10 @@ export class StaticAdapter implements DataAdapter {
           contactEmail: input.email.trim().toLowerCase(),
           institution: input.institution.trim(),
           course: input.course.trim(),
-          yearLevel: input.yearLevel || 1,
+          yearLevel: 4,
+          userType: input.userType,
+          graduationYear: input.userType === 'graduate' ? Number(input.graduationYear) : null,
+          employmentStatus: input.userType === 'graduate' ? input.employmentStatus ?? null : null,
           professionalSummary: null,
           academicHistory: null,
           careerInterests: [],
@@ -822,21 +828,31 @@ export class StaticAdapter implements DataAdapter {
         database.assessmentAttempts.push(attempt);
         database.assessmentResponses.push(...scored.responses);
         database.assessmentResults.push(result);
-        scored.domainScores
-          .filter((score) => score.questionsAnswered > 0)
-          .forEach((score) => {
-            const evidence: CompetencyEvidence = {
-              id: uid('cev'),
-              studentId: user.studentId,
-              domainId: score.domainId,
-              source: 'assessment',
-              refId: attemptId,
-              label: `${attempt.assessmentType === 'post' ? 'Post' : 'Pre'}-assessment: ${score.percentage}% (level ${score.level})`,
-              verified: true,
-              createdAt: nowISO(),
-            };
-            database.competencyEvidence.push(evidence);
-          });
+        const isGraduateInstrument =
+          questionnaire.audience === 'graduate' || questionnaireId === 'qn_grad_professional';
+        const evidenceRows = isGraduateInstrument
+          ? mapGraduateScoresToCore(scored.domainScores, database.competencyDomains).map((entry) => ({
+              domainId: entry.domainId,
+              label: `Graduate assessment: ${entry.percentage}% (level ${entry.level}; ${entry.dimensions.join(', ')})`,
+            }))
+          : scored.domainScores
+              .filter((score) => score.questionsAnswered > 0)
+              .map((score) => ({
+                domainId: score.domainId,
+                label: `${attempt.assessmentType === 'post' ? 'Post' : 'Pre'}-assessment: ${score.percentage}% (level ${score.level})`,
+              }));
+        evidenceRows.forEach((row) => {
+          database.competencyEvidence.push({
+            id: uid('cev'),
+            studentId: user.studentId,
+            domainId: row.domainId,
+            source: 'assessment',
+            refId: attemptId,
+            label: row.label,
+            verified: true,
+            createdAt: nowISO(),
+          } as CompetencyEvidence);
+        });
         this.recomputeCompetencies(user.studentId);
         this.log('Submitted assessment', 'assessmentAttempts', attemptId, `Scored ${scored.overallScore}% on questionnaire version ${version.version}.`);
         this.persist();
@@ -1250,6 +1266,9 @@ export class StaticAdapter implements DataAdapter {
           'institution',
           'course',
           'yearLevel',
+          'userType',
+          'graduationYear',
+          'employmentStatus',
           'academicHistory',
           'professionalSummary',
           'careerInterests',

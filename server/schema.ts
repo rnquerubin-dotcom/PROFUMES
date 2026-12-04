@@ -58,6 +58,9 @@ export const SCHEMA: Record<ResourceName, ResourceDef> = {
       institution: 'text',
       course: 'text',
       yearLevel: 'number',
+      userType: 'text',
+      graduationYear: 'number',
+      employmentStatus: 'text',
       academicHistory: 'text',
       professionalSummary: 'text',
       careerObjective: 'text',
@@ -126,6 +129,7 @@ export const SCHEMA: Record<ResourceName, ResourceDef> = {
       id: 'text',
       title: 'text',
       description: 'text',
+      audience: 'text',
       status: 'text',
       currentVersion: 'number',
       createdBy: 'text',
@@ -222,7 +226,7 @@ export const SCHEMA: Record<ResourceName, ResourceDef> = {
   },
   competencyDomains: {
     table: 'competency_domains',
-    columns: { id: 'text', code: 'text', name: 'text', description: 'text', color: 'text' },
+    columns: { id: 'text', code: 'text', name: 'text', description: 'text', color: 'text', coreDomainId: 'text' },
     sharedRead: true,
   },
   competencySkills: {

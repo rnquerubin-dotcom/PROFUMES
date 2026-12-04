@@ -90,6 +90,7 @@ const profile: StudentProfile = {
   contactEmail: 'alex@example.edu',
   institution: 'Northbridge Institute of Technology',
   course: 'BS Information Technology',
+  userType: 'fourth_year',
   yearLevel: 3,
   academicHistory: 'Completed three years of IT coursework with consistent performance.',
   professionalSummary:

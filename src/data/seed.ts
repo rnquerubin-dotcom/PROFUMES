@@ -27,6 +27,12 @@ import type {
 import { COMPETENCY_DOMAINS, COMPETENCY_SKILLS } from './competencyCatalog';
 import { CAREER_REQUIREMENTS, CAREER_ROLES } from './careers';
 import { DEFAULT_QUESTIONNAIRE, buildQuestionnaireQuestions } from './questionTemplates';
+import {
+  GRADUATE_DOMAINS,
+  GRADUATE_QUESTIONNAIRE,
+  GRADUATE_QUESTIONNAIRE_ID,
+  buildGraduateQuestions,
+} from './graduateAssessment';
 import { buildActivityTemplates } from './activityTemplates';
 import { computeAcademicPerformance } from '../algorithms/academic';
 import { evaluateCompetencies, scoreAssessment } from '../algorithms/competency';
@@ -96,11 +102,14 @@ const STUDENTS: StudentProfile[] = [
     address: 'Quezon City, Philippines',
     institution: 'Northbridge Institute of Technology',
     course: 'BS Information Technology',
-    yearLevel: 3,
+    yearLevel: 4,
+    userType: 'fourth_year',
+    graduationYear: null,
+    employmentStatus: null,
     academicHistory:
       'Consistent honor-list student since first year. Completed the institute’s web development track and served as lead developer for two student organization projects.',
     professionalSummary:
-      'Third-year IT student focused on front-end engineering and full-stack delivery. I build accessible interfaces with React and TypeScript, document my decisions, and enjoy turning ambiguous requirements into working software.',
+      'Fourth-year IT student focused on front-end engineering and full-stack delivery. I build accessible interfaces with React and TypeScript, document my decisions, and enjoy turning ambiguous requirements into working software.',
     careerInterests: ['Full-Stack Developer', 'Frontend Developer', 'UI/UX Designer'],
     technicalSkills: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'SQL', 'Git', 'Figma'],
     softSkills: ['Written communication', 'Team facilitation', 'Mentoring juniors'],
@@ -117,11 +126,16 @@ const STUDENTS: StudentProfile[] = [
     address: 'Cebu City, Philippines',
     institution: 'Northbridge Institute of Technology',
     course: 'BS Information Systems',
-    yearLevel: 2,
-    academicHistory: null,
-    professionalSummary: null,
-    careerInterests: ['Data Analyst'],
-    technicalSkills: ['Python', 'Excel'],
+    yearLevel: 4,
+    userType: 'graduate',
+    graduationYear: 2025,
+    employmentStatus: 'seeking',
+    academicHistory:
+      'Completed the BS Information Systems programme in 2025. Capstone focused on a barangay records system built with Python and SQLite.',
+    professionalSummary:
+      'IT graduate moving toward data analysis. I have applied SQL and Python in academic and independent projects and am building a documented portfolio while looking for a first professional role.',
+    careerInterests: ['Data Analyst', 'Business Analyst'],
+    technicalSkills: ['Python', 'SQL', 'Excel'],
     softSkills: ['Curiosity', 'Note-taking'],
     updatedAt: daysAgo(9),
   },
@@ -373,6 +387,40 @@ const alexAnswers: Record<string, string[]> = {};
 for (const question of QUESTIONS) {
   alexAnswers[question.id] = optionsForLevel(question, ALEX_TARGET_LEVELS[question.domainId] ?? 2);
 }
+
+const GRADUATE_QUESTIONS: Question[] = buildGraduateQuestions();
+const GRADUATE_ANSWER_OPTIONS: AnswerOption[] = GRADUATE_QUESTIONS.flatMap((question) => question.options);
+
+const MAYA_TARGET_LEVELS: Record<string, number> = {
+  dom_grad_gtech: 2,
+  dom_grad_gapplied: 2,
+  dom_grad_gproblem: 2,
+  dom_grad_gdev: 2,
+  dom_grad_gdata: 3,
+  dom_grad_gnet: 1,
+  dom_grad_gsec: 2,
+  dom_grad_gimpl: 2,
+  dom_grad_gdoc: 3,
+  dom_grad_gcomm: 2,
+  dom_grad_gadapt: 3,
+  dom_grad_gready: 2,
+  dom_grad_gproj: 3,
+  dom_grad_gcert: 2,
+  dom_grad_gspec: 3,
+};
+
+const mayaAnswers: Record<string, string[]> = {};
+for (const question of GRADUATE_QUESTIONS) {
+  mayaAnswers[question.id] = optionsForLevel(question, MAYA_TARGET_LEVELS[question.domainId] ?? 2);
+}
+
+const mayaScored = scoreAssessment({
+  questions: GRADUATE_QUESTIONS,
+  answers: mayaAnswers,
+  domains: [...COMPETENCY_DOMAINS, ...GRADUATE_DOMAINS],
+  attemptId: 'att_maya_grad',
+  assessmentType: 'pre',
+});
 
 const academic = computeAcademicPerformance(
   GRADES.filter((entry) => entry.studentId === 'stu_alex').map((entry) => {
@@ -717,11 +765,23 @@ export function createSeedDatabase(): SeedResult {
       id: DEFAULT_QUESTIONNAIRE.id,
       title: DEFAULT_QUESTIONNAIRE.title,
       description: DEFAULT_QUESTIONNAIRE.description,
+      audience: 'fourth_year',
       status: 'published',
       currentVersion: 1,
       createdBy: 'usr_admin',
       createdAt: daysAgo(240),
       updatedAt: daysAgo(240),
+    },
+    {
+      id: GRADUATE_QUESTIONNAIRE_ID,
+      title: GRADUATE_QUESTIONNAIRE.title,
+      description: GRADUATE_QUESTIONNAIRE.description,
+      audience: 'graduate',
+      status: 'published',
+      currentVersion: 1,
+      createdBy: 'usr_admin',
+      createdAt: daysAgo(120),
+      updatedAt: daysAgo(120),
     },
   ];
   tables.questionnaireVersions = [
@@ -738,9 +798,29 @@ export function createSeedDatabase(): SeedResult {
       publishedAt: daysAgo(240),
       archivedAt: null,
     },
+    {
+      id: 'qnv_grad_professional_v1',
+      questionnaireId: GRADUATE_QUESTIONNAIRE_ID,
+      version: 1,
+      status: 'published',
+      changeNote: 'Initial release of the fifteen-dimension graduate professional assessment.',
+      content: {
+        questionnaireId: GRADUATE_QUESTIONNAIRE_ID,
+        title: GRADUATE_QUESTIONNAIRE.title,
+        description: GRADUATE_QUESTIONNAIRE.description,
+        version: 1,
+        frozenAt: daysAgo(120),
+        questions: GRADUATE_QUESTIONS,
+      },
+      validatedBy: 'usr_admin',
+      validationNotes: 'Reviewed for professional relevance, provenance options and alignment with core IT domains.',
+      createdAt: daysAgo(120),
+      publishedAt: daysAgo(120),
+      archivedAt: null,
+    },
   ];
-  tables.questions = QUESTIONS;
-  tables.answerOptions = ANSWER_OPTIONS;
+  tables.questions = [...QUESTIONS, ...GRADUATE_QUESTIONS];
+  tables.answerOptions = [...ANSWER_OPTIONS, ...GRADUATE_ANSWER_OPTIONS];
 
   const attempt: AssessmentAttempt = {
     id: 'att_alex_pre',
@@ -755,8 +835,20 @@ export function createSeedDatabase(): SeedResult {
     overallLevel: scored.overallLevel,
     assessmentType: 'pre',
   };
-  tables.assessmentAttempts = [attempt];
-  tables.assessmentResponses = scored.responses;
+  const mayaAttempt: AssessmentAttempt = {
+    id: 'att_maya_grad',
+    studentId: 'stu_maya',
+    questionnaireId: GRADUATE_QUESTIONNAIRE_ID,
+    versionId: 'qnv_grad_professional_v1',
+    questionnaireVersion: 1,
+    status: 'completed',
+    startedAt: daysAgo(8),
+    submittedAt: daysAgo(8),
+    overallScore: mayaScored.overallScore,
+    overallLevel: mayaScored.overallLevel,
+    assessmentType: 'pre',
+  };
+  tables.assessmentAttempts = [attempt, mayaAttempt];
   tables.assessmentResults = [
     {
       id: 'res_alex_pre',
@@ -769,9 +861,21 @@ export function createSeedDatabase(): SeedResult {
       breakdown: scored.breakdown,
       createdAt: daysAgo(21),
     },
+    {
+      id: 'res_maya_grad',
+      attemptId: mayaAttempt.id,
+      studentId: 'stu_maya',
+      versionId: 'qnv_grad_professional_v1',
+      overallScore: mayaScored.overallScore,
+      overallLevel: mayaScored.overallLevel,
+      domainScores: mayaScored.domainScores,
+      breakdown: mayaScored.breakdown,
+      createdAt: daysAgo(8),
+    },
   ];
+  tables.assessmentResponses = [...scored.responses, ...mayaScored.responses];
 
-  tables.competencyDomains = COMPETENCY_DOMAINS;
+  tables.competencyDomains = [...COMPETENCY_DOMAINS, ...GRADUATE_DOMAINS];
   tables.competencySkills = COMPETENCY_SKILLS;
   tables.studentCompetencies = STUDENT_COMPETENCIES;
   tables.competencyEvidence = COMPETENCY_EVIDENCE;

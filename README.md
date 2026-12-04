@@ -44,16 +44,23 @@ PROFUMES solves that by giving each student one structured profile that:
 
 | Role | What they do |
 | --- | --- |
-| **IT student** | Builds a profile, records grades, takes the competency diagnostic, records projects/credentials/experience, explores careers, works through a development plan, generates a résumé and publishes a portfolio. |
-| **Administrator / adviser** | Manages students and academic structures, publishes questionnaires, verifies credentials, monitors development, reviews reports, support requests and activity logs. |
+| **Fourth-Year IT Student** | Records current academic work, takes the ten-domain competency diagnostic, records projects/credentials/experience, explores entry-level careers, works through a development plan, generates a résumé and publishes a portfolio. |
+| **IT Graduate** | Records the completed degree, graduation year and employment context (employment is optional), takes the fifteen-dimension professional readiness assessment, builds evidence, targets a specialisation, and produces a résumé and portfolio. |
+| **Administrator / adviser** | Manages students and academic structures, publishes questionnaires, verifies credentials, monitors development, reviews classification-aware reports, support requests and activity logs. |
+
+Registration is limited to these two classifications; lower year levels cannot self-register. Historic records created before the classification existed default to fourth-year student and remain fully usable.
 
 ## 5. Major features
 
+### Public platform
+
+Landing, About, Platform Overview, Student Journey, Deployment & Platform Information, Sign In and Create Account, served by one shared public header and footer. The journey page explains both classifications and the difference between the two assessments.
+
 ### Student
 
-- **Professional profile** — name, photo, contact, location, institution, programme, year level, summary, objective, career interests, technical skills, technical interests, soft skills, personal strengths.
+- **Professional profile** — name, photo, contact, location, institution, programme, **classification** (fourth-year student or IT graduate), graduation year and employment status for graduates, summary, objective, career interests, technical skills, technical interests, soft skills, personal strengths.
 - **Academic records** — semesters, subjects and unit-weighted grades with a visible verified/pending split, semester and cumulative averages, trend and unit progress.
-- **Competency assessment** — a published, versioned questionnaire across ten IT domains, scored per domain with an explanation breakdown and assumption list.
+- **Two assessment instruments** — fourth-year students take a versioned, published questionnaire across ten IT domains; graduates take a separate fifteen-dimension professional readiness assessment whose answers record where each capability was demonstrated (coursework, academic project, independent work or employment). Both use the same documented, versioned scoring engine and show their calculation.
 - **Skills & competency profile** — evidenced levels per domain, with the evidence source (assessment, project, credential, administrator verification) visible.
 - **Credentials** — certificates, courses, workshops, seminars and training, with issuer, dates, reference, optional file and an explicit pending/verified/rejected state.
 - **Experience & achievements** — internships, volunteer and freelance work, competitions, awards, seminars, workshops and academic distinctions.
@@ -123,6 +130,7 @@ Ownership rules are declared per resource (`studentId`, `userId`, `attemptId`, `
 - **Career match** (`careerMatch.ts`): weighted requirement coverage across domains, expressed as an alignment percentage and classification band.
 - **Career validation** (`careerValidation.ts`): weighted factors (competency, academic, projects, certifications, interests) with per-factor contribution and strength/neutral/gap status. Weights are administrator-configurable.
 - **Skill gaps & development** (`skillGap.ts`, `development.ts`): gaps against requirement levels become prioritised activities; completion requires the stated criteria, knowledge check and evidence.
+- **Graduate dimension mapping** (`src/data/graduateAssessment.ts`): the fifteen professional dimensions include a provenance-aware answer scale. Dimensions with a core-domain mapping (`coreDomainId`) are averaged per core IT domain and replace the unscored core rows before competency aggregation, so career matching keeps working. Unmapped professional dimensions (adaptability, work readiness, project experience, certifications, specialisation) are scored and displayed without altering the IT profile.
 
 ## 10. Themes and design
 
@@ -163,7 +171,7 @@ npm run build:static  # production static build
 npm run test:server   # server integration checks only
 ```
 
-`tests/algorithms.test.ts` covers academic, competency, career and development logic. `tests/staticMode.test.ts` covers the static adapter's scoping, verification guards and storage. `tests/themes.test.ts` covers palette completeness, dark/light surfaces and contrast. `tests/server.integration.ts` exercises auth, sessions, persistence and constraint enforcement against a temporary SQLite database.
+`tests/algorithms.test.ts` covers academic, competency, career and development logic. `tests/classification.test.ts` covers classification validation, the fifteen graduate dimensions, provenance scoring, deterministic core-domain mapping and separation of the two instruments. `tests/staticMode.test.ts` covers the static adapter's registration rules, scoping, verification guards and storage. `tests/themes.test.ts` covers palette completeness, dark/light surfaces and contrast. `tests/server.integration.ts` exercises auth, sessions, persistence and constraint enforcement against a temporary SQLite database.
 
 ## 13. Deployment
 
@@ -175,7 +183,11 @@ VITE_DATA_MODE=static npm run build:static
 
 The workflow in `.github/workflows/deploy-pages.yml` runs tests, builds with `VITE_BASE_PATH=./`, and deploys `dist` with the official `configure-pages`, `upload-pages-artifact` and `deploy-pages` actions using `contents: read`, `pages: write` and `id-token: write`.
 
-**Repository setting required once:** *Settings → Pages → Build and deployment → Source: GitHub Actions.* If that is not set, the deploy job fails with "Get Pages site failed" even when the build succeeds. Pages cannot be enabled from a workflow token alone.
+GitHub Pages is enabled for this repository and the workflow publishes on every push to `main`. Live site: **https://rnquerubin-dotcom.github.io/PROFUMES/**
+
+If Pages is ever disabled, set *Settings → Pages → Build and deployment → Source: GitHub Actions* before pushing; the workflow also requests enablement through `actions/configure-pages`.
+
+**Authentication:** email and password only. There is no Google, social or third-party sign-in. Passwords are salted scrypt hashes; sessions are server-issued in server mode. Email verification and password-reset email require an email provider and are not configured, so those flows are not offered rather than simulated.
 
 ### Server mode
 

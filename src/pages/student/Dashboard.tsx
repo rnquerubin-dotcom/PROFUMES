@@ -21,6 +21,7 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, ProgressBar, Ring, 
 import { ComparisonChart, DomainBarChart, TrendLine } from '../../components/charts';
 import { PROFICIENCY_LEVELS, DISCLAIMER } from '../../shared/constants';
 import { formatDate, relativeTime } from '../../lib/utils';
+import { EMPLOYMENT_LABELS, USER_TYPE_LABELS, userTypeOf } from '../../shared/userType';
 
 export default function StudentDashboard() {
   const { user, runtime } = useAuth();
@@ -39,6 +40,10 @@ export default function StudentDashboard() {
   const highPriorityGaps = data.gaps.filter((gap) => gap.gap > 0).sort((a, b) => (a.priority === 'high' ? -1 : 1)).slice(0, 3);
   const nextActivities = planActivities.filter((activity) => activity.status !== 'completed').slice(0, 3);
   const domainById = new Map(data.domains.map((domain) => [domain.id, domain]));
+  const isGraduate = userTypeOf(profile) === 'graduate';
+  const professionalScores = (latestResult?.domainScores ?? []).filter((score) => score.questionsTotal > 0);
+  const strongestDimension = [...professionalScores].sort((a, b) => b.percentage - a.percentage)[0] ?? null;
+  const weakestDimension = [...professionalScores].sort((a, b) => a.percentage - b.percentage)[0] ?? null;
 
   const recent = [
     ...data.attempts.map((attempt) => ({
@@ -72,20 +77,26 @@ export default function StudentDashboard() {
         <div className="relative flex flex-wrap items-start justify-between gap-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-300">
-              {currentYear?.name ?? 'Academic year'} · {currentSemester?.label ?? 'Semester'}
+              {isGraduate
+                ? `IT Graduate · ${profile?.graduationYear ? `Class of ${profile.graduationYear}` : USER_TYPE_LABELS.graduate}`
+                : `${currentYear?.name ?? 'Academic year'} · ${currentSemester?.label ?? 'Semester'}`}
             </p>
             <h1 className="mt-1.5 font-display text-2xl font-semibold sm:text-3xl">
               Welcome back, {profile?.firstName ?? user?.name?.split(' ')[0] ?? 'student'}.
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">
               {profile
-                ? `${profile.course} · Year ${profile.yearLevel} · ${profile.institution}`
+                ? isGraduate
+                  ? `${profile.course} · ${profile.institution}${profile.employmentStatus ? ` · ${EMPLOYMENT_LABELS[profile.employmentStatus]}` : ''}`
+                  : `${profile.course} · Year ${profile.yearLevel} · ${profile.institution}`
                 : 'Complete your profile to personalise this dashboard.'}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link to="/app/assessment">
                 <Button size="sm" variant="teal" icon={ClipboardCheck}>
-                  {assessmentComplete ? 'Reassess competencies' : 'Start competency assessment'}
+                  {isGraduate
+                    ? assessmentComplete ? 'Review or retake professional assessment' : 'Start professional assessment'
+                    : assessmentComplete ? 'Reassess competencies' : 'Start competency assessment'}
                 </Button>
               </Link>
               <Link to="/app/career-validation">
@@ -107,7 +118,61 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      {!assessmentComplete ? (
+      {isGraduate ? (
+        <Card className="border-brand-200/70">
+          <CardHeader
+            title="Graduate professional profile"
+            description="Built from your graduate assessment and records. Employment is optional; evidence is what counts."
+            action={<Badge tone="brand">{USER_TYPE_LABELS.graduate}</Badge>}
+          />
+          <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Degree completed</p>
+              <p className="mt-1 text-sm font-semibold text-ink">{profile?.course ?? '—'}</p>
+              <p className="text-xs text-ink-muted">
+                {profile?.institution}
+                {profile?.graduationYear ? ` · ${profile.graduationYear}` : ''}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Employment status</p>
+              <p className="mt-1 text-sm font-semibold text-ink">
+                {profile?.employmentStatus ? EMPLOYMENT_LABELS[profile.employmentStatus] : 'Not recorded'}
+              </p>
+              <p className="text-xs text-ink-muted">No work experience is required to use PROFUMES.</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Professional assessment</p>
+              <p className="mt-1 text-sm font-semibold text-ink">
+                {latestResult ? `${latestResult.overallScore}% overall` : 'Not taken yet'}
+              </p>
+              <p className="text-xs text-ink-muted">
+                {professionalScores.length > 0 ? `${professionalScores.length} of 15 dimensions scored` : '15 professional dimensions'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Development focus</p>
+              <p className="mt-1 text-sm font-semibold text-ink">
+                {weakestDimension ? domainById.get(weakestDimension.domainId)?.name ?? 'Under review' : 'Take the assessment'}
+              </p>
+              <p className="text-xs text-ink-muted">
+                {strongestDimension
+                  ? `Strongest: ${domainById.get(strongestDimension.domainId)?.name ?? '—'}`
+                  : 'Results create your gap analysis.'}
+              </p>
+            </div>
+          </div>
+          {!assessmentComplete ? (
+            <div className="px-5 pb-5">
+              <Alert tone="info" title="Start with the graduate professional assessment">
+                Fifteen dimensions cover technical proficiency, applied practice, documentation, communication, project
+                evidence, certifications and career direction. Each answer records whether the capability came from
+                coursework, an academic project, independent work or employment.
+              </Alert>
+            </div>
+          ) : null}
+        </Card>
+      ) : !assessmentComplete ? (
         <Alert tone="info" title="Your competency profile is not started">
           The diagnostic takes about 10 minutes. It measures ten IT domains and produces explainable levels you can act on.
           Nothing is shared publicly, and self-declared skills are never treated as verified.
@@ -123,8 +188,8 @@ export default function StudentDashboard() {
           tone="brand"
         />
         <StatCard
-          label="Competency domains"
-          value={`${evidencedDomains.length} / ${data.domains.length}`}
+          label={isGraduate ? 'Professional dimensions' : 'Competency domains'}
+          value={isGraduate ? `${professionalScores.length} / 15` : `${evidencedDomains.length} / 10`}
           hint={latestResult ? `Latest assessment ${latestResult.overallScore}%` : 'Assessment not taken'}
           icon={ClipboardCheck}
           tone="teal"

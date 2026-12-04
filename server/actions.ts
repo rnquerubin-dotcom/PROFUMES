@@ -6,6 +6,8 @@ import { matchCareer } from '../src/algorithms/careerMatch';
 import { validateCareer } from '../src/algorithms/careerValidation';
 import { evaluateActivityCompletion } from '../src/algorithms/development';
 import { buildActivityTemplates } from '../src/data/activityTemplates';
+import { mapGraduateScoresToCore, withCoreMappedScores } from '../src/data/graduateAssessment';
+import { validateClassification } from '../src/shared/userType';
 import { DEFAULT_VALIDATION_WEIGHTS } from '../src/shared/constants';
 import { db, decodeRow, findOne, hydrateQuestions, insertRow, listAll, rowById, selectRows, updateRow } from './store';
 import { logActivity, type AuthenticatedActor } from './auth';
@@ -98,7 +100,7 @@ function recomputeCompetencies(studentId: string): void {
 
   const { competencies } = evaluateCompetencies({
     domains,
-    assessmentDomainScores: latest?.domainScores ?? [],
+    assessmentDomainScores: withCoreMappedScores(latest?.domainScores ?? [], domains),
     selfLevels: existing.map((entry) => ({ domainId: entry.domainId, level: entry.selfLevel })),
     projectDomainIds: projects.flatMap((project) => project.domainIds ?? []),
     certificationDomainIds: certifications.flatMap((certification) =>
@@ -236,14 +238,28 @@ export async function runServerAction(
         breakdown: scored.breakdown,
         createdAt: timestamp,
       });
-      for (const score of scored.domainScores.filter((entry) => entry.questionsAnswered > 0)) {
+      const isGraduateInstrument =
+        (questionnaire as { audience?: string }).audience === 'graduate' ||
+        questionnaire.id === 'qn_grad_professional';
+      const evidenceRows = isGraduateInstrument
+        ? mapGraduateScoresToCore(scored.domainScores, all('competencyDomains')).map((entry) => ({
+            domainId: entry.domainId,
+            label: `Graduate assessment: ${entry.percentage}% (level ${entry.level}; ${entry.dimensions.join(', ')})`,
+          }))
+        : scored.domainScores
+            .filter((entry) => entry.questionsAnswered > 0)
+            .map((entry) => ({
+              domainId: entry.domainId,
+              label: `${payload.assessmentType === 'post' ? 'Post' : 'Pre'}-assessment: ${entry.percentage}% (level ${entry.level})`,
+            }));
+      for (const evidenceRow of evidenceRows) {
         insertRow('competencyEvidence', {
           id: newId('cev'),
           studentId: student.studentId,
-          domainId: score.domainId,
+          domainId: evidenceRow.domainId,
           source: 'assessment',
           refId: attemptId,
-          label: `${payload.assessmentType === 'post' ? 'Post' : 'Pre'}-assessment: ${score.percentage}% (level ${score.level})`,
+          label: evidenceRow.label,
           verified: true,
           createdAt: timestamp,
         });
@@ -655,6 +671,9 @@ export async function runServerAction(
         'institution',
         'course',
         'yearLevel',
+        'userType',
+        'graduationYear',
+        'employmentStatus',
         'academicHistory',
         'professionalSummary',
         'careerObjective',
@@ -669,6 +688,15 @@ export async function runServerAction(
       for (const key of allowed) if (key in (payload.patch ?? {})) patch[key] = payload.patch[key];
       if (patch.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(patch.contactEmail))) {
         throw new HttpError('Contact email is invalid.', 422);
+      }
+      if ('userType' in patch) {
+        const classificationError = validateClassification({
+          userType: patch.userType,
+          graduationYear: patch.graduationYear ?? profile.graduationYear,
+          employmentStatus: patch.employmentStatus ?? profile.employmentStatus,
+        });
+        if (classificationError) throw new HttpError(classificationError, 422);
+        patch.yearLevel = 4;
       }
       patch.updatedAt = now();
       updateRow('studentProfiles', profile.id, patch);

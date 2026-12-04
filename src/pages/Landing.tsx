@@ -20,7 +20,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Badge, Button } from '../components/ui';
-import { ThemeMenu } from '../components/ThemeMenu';
+import { PublicHeader } from '../components/layout/PublicHeader';
+import { PublicFooter } from '../components/layout/PublicFooter';
 import { APP_CAPSTONE, APP_NAME, APP_TAGLINE, DISCLAIMER } from '../shared/constants';
 
 const pillars = [
@@ -70,43 +71,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-strong font-display text-sm font-bold text-white shadow-soft">
-              P
-            </span>
-            <span className="leading-tight">
-              <span className="block font-display text-sm font-semibold tracking-[0.2em] text-ink">{APP_NAME}</span>
-              <span className="hidden text-[10px] font-medium uppercase tracking-[0.14em] text-ink-subtle sm:block">
-                Professional profiling
-              </span>
-            </span>
-          </Link>
-          <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex" aria-label="Site">
-            <a href="#platform" className="transition hover:text-ink">Platform</a>
-            <a href="#journey" className="transition hover:text-ink">Student journey</a>
-            <a href="#modes" className="transition hover:text-ink">Deployment</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <ThemeMenu />
-            {user ? (
-              <Link to={user.role === 'admin' ? '/admin' : '/app'}>
-                <Button size="sm" icon={ArrowRight}>Open my portal</Button>
-              </Link>
-            ) : (
-              <>
-                <Link to="/login" className="hidden sm:block">
-                  <Button size="sm" variant="ghost">Sign in</Button>
-                </Link>
-                <Link to="/register">
-                  <Button size="sm">Create account</Button>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <section className="relative overflow-hidden">
         <div className="absolute inset-0" aria-hidden>
@@ -154,7 +119,7 @@ export default function LandingPage() {
                     </span>
                     <div>
                       <p className="font-display text-sm font-semibold text-ink">Alex Reyes</p>
-                      <p className="text-[11px] text-ink-subtle">BS Information Technology · Year 3</p>
+                      <p className="text-[11px] text-ink-subtle">BS Information Technology · Year 4</p>
                     </div>
                   </div>
                   <Badge tone="success">Profile 86%</Badge>
@@ -327,19 +292,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-ink-subtle sm:px-6">
-          <p className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-strong font-display text-[10px] font-bold text-white">P</span>
-            {APP_NAME} · {APP_TAGLINE}
-          </p>
-          <p className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1"><Award className="h-3.5 w-3.5" /> Portfolio</span>
-            <span className="inline-flex items-center gap-1"><Trophy className="h-3.5 w-3.5" /> Résumé</span>
-            <span className="inline-flex items-center gap-1"><BriefcaseBusiness className="h-3.5 w-3.5" /> Career</span>
-          </p>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

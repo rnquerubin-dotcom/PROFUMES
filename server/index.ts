@@ -10,6 +10,7 @@ import { isResourceName } from '../src/services/resources';
 import { runServerAction } from './actions';
 import { HttpError } from './errors';
 import { fileStorage } from './storage';
+import { validateRegistration } from '../src/shared/registration';
 
 const app = express();
 const PORT = Number(process.env.PORT || 8787);
@@ -91,16 +92,20 @@ app.post('/api/auth/signin', (req, res, next) => {
 
 app.post('/api/auth/signup', (req, res, next) => {
   try {
-    const { email, password, firstName, lastName, institution, course, yearLevel } = req.body ?? {};
-    if (typeof email !== 'string' || !validateEmail(email)) throw new HttpError('Enter a valid email address.', 422);
-    if (typeof firstName !== 'string' || !firstName.trim() || typeof lastName !== 'string' || !lastName.trim()) {
-      throw new HttpError('First and last name are required.', 422);
-    }
-    if (typeof institution !== 'string' || !institution.trim() || typeof course !== 'string' || !course.trim()) {
-      throw new HttpError('Institution and course are required.', 422);
-    }
-    const passwordError = validatePassword(String(password ?? ''));
-    if (passwordError) throw new HttpError(passwordError, 422);
+    const { email, password, firstName, lastName, institution, course, userType, graduationYear, employmentStatus } = req.body ?? {};
+    if (!validateEmail(email)) throw new HttpError('Enter a valid email address.', 422);
+    const registrationError = validateRegistration({
+      email,
+      password: String(password ?? ''),
+      firstName,
+      lastName,
+      institution,
+      course,
+      userType,
+      graduationYear,
+      employmentStatus,
+    });
+    if (registrationError) throw new HttpError(registrationError, 422);
     if (userIdFromEmail(email)) throw new HttpError('An account with this email already exists.', 409);
     const userId = `usr_${randomBytes(8).toString('hex')}`;
     const profileId = `stu_${randomBytes(8).toString('hex')}`;
@@ -122,7 +127,10 @@ app.post('/api/auth/signup', (req, res, next) => {
       contactEmail: email.trim().toLowerCase(),
       institution: institution.trim(),
       course: course.trim(),
-      yearLevel: Number(yearLevel) || 1,
+      yearLevel: 4,
+      userType,
+      graduationYear: userType === 'graduate' ? Number(graduationYear) : null,
+      employmentStatus: userType === 'graduate' ? employmentStatus : null,
       careerInterests: [],
       technicalSkills: [],
       softSkills: [],

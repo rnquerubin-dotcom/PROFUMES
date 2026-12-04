@@ -31,6 +31,7 @@ import {
 } from '../../components/ui';
 import { ASSESSMENT_LEVEL_RULES, PROFICIENCY_LEVELS } from '../../shared/constants';
 import { formatDate, percent } from '../../lib/utils';
+import { userTypeOf } from '../../shared/userType';
 
 type Phase = 'overview' | 'take' | 'review';
 
@@ -48,7 +49,10 @@ export default function StudentAssessment() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
 
+  const audience = data ? userTypeOf(data.profile) : null;
+
   useEffect(() => {
+    if (!audience) return;
     let active = true;
     (async () => {
       try {
@@ -57,7 +61,12 @@ export default function StudentAssessment() {
           dataAdapter.list('questionnaireVersions'),
           dataAdapter.list('questions'),
         ]);
-        const questionnaire = questionnaires.find((entry) => entry.status === 'published') ?? questionnaires[0];
+        const questionnaire =
+          questionnaires.find(
+            (entry) => entry.status === 'published' && (entry.audience ?? 'fourth_year') === audience,
+          ) ??
+          questionnaires.find((entry) => (entry.audience ?? 'fourth_year') === audience) ??
+          questionnaires.find((entry) => entry.status === 'published');
         if (!questionnaire) return;
         const published = versions
           .filter((entry) => entry.questionnaireId === questionnaire.id && entry.status === 'published')
@@ -75,10 +84,11 @@ export default function StudentAssessment() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [audience]);
 
   const activeQuestions = useMemo(() => (bundle?.questions ?? []).filter((question) => question.enabled), [bundle]);
   const answeredCount = activeQuestions.filter((question) => (answers[question.id]?.length ?? 0) > 0).length;
+  const isGraduateInstrument = (bundle?.questionnaire.audience ?? 'fourth_year') === 'graduate';
   const attempts = data?.attempts ?? [];
   const results = data?.results ?? [];
   const history = attempts
@@ -292,8 +302,9 @@ export default function StudentAssessment() {
           })}
         </div>
         <Alert tone="info">
-          Scoring happens automatically by competency domain. A higher percentage means stronger demonstrated knowledge; it is
-          not a judgement of your worth as a student.
+          Scoring happens automatically by {isGraduateInstrument ? 'professional dimension' : 'competency domain'}. A higher
+          percentage means stronger demonstrated evidence; it is not a judgement of your worth, and no employment history is
+          required to score well.
         </Alert>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setPhase('take')}>Keep editing</Button>
@@ -316,19 +327,22 @@ export default function StudentAssessment() {
   }
 
   const domainById = new Map((data?.domains ?? []).map((domain) => [domain.id, domain]));
-  const weakestDomains = showingResult
-    ? [...showingResult.domainScores].sort((a, b) => a.percentage - b.percentage).slice(0, 3)
+  const visibleScores = showingResult
+    ? showingResult.domainScores.filter((score) => score.questionsTotal > 0)
     : [];
+  const weakestDomains = [...visibleScores].sort((a, b) => a.percentage - b.percentage).slice(0, 3);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="IT competency assessment"
-        title="Measure what you can demonstrate"
-        description={`${bundle.questionnaire.title} · version ${bundle.version.version} · ${activeQuestions.length} questions across ${data?.domains.length ?? 10} domains.`}
+        eyebrow={isGraduateInstrument ? 'Graduate professional assessment' : 'IT competency assessment'}
+        title={isGraduateInstrument ? 'Evidence your professional readiness' : 'Measure what you can demonstrate'}
+        description={`${bundle.questionnaire.title} · version ${bundle.version.version} · ${activeQuestions.length} ${isGraduateInstrument ? 'professional dimensions' : 'questions'} scored against ${isGraduateInstrument ? '15 dimensions' : '10 IT domains'}.`}
         actions={
           <Button icon={ClipboardCheck} onClick={() => start(attempts.length ? 'post' : 'pre')}>
-            {attempts.length ? 'Take a post-assessment' : 'Start pre-assessment'}
+            {isGraduateInstrument
+              ? attempts.length ? 'Retake the professional assessment' : 'Start the professional assessment'
+              : attempts.length ? 'Take a post-assessment' : 'Start pre-assessment'}
           </Button>
         }
       />
@@ -354,7 +368,11 @@ export default function StudentAssessment() {
                 icon={ClipboardCheck}
                 title="No assessment taken yet"
                 description="Answer the diagnostic to generate a competency profile. Your answers and evidence stay private to your account."
-                action={<Button size="sm" onClick={() => start('pre')}>Start pre-assessment</Button>}
+                action={
+                  <Button size="sm" onClick={() => start('pre')}>
+                    {isGraduateInstrument ? 'Start the professional assessment' : 'Start pre-assessment'}
+                  </Button>
+                }
               />
             ) : (
               <div className="space-y-4">
@@ -385,7 +403,7 @@ export default function StudentAssessment() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {showingResult.domainScores.map((score) => (
+                      {visibleScores.map((score) => (
                         <tr key={score.domainId}>
                           <td className="px-3 py-2.5">
                             <span className="flex items-center gap-2 text-xs font-medium text-ink">
@@ -464,7 +482,11 @@ export default function StudentAssessment() {
                 <div key={attempt.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-4 py-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={attempt.assessmentType === 'post' ? 'teal' : 'brand'}>{attempt.assessmentType}-assessment</Badge>
+                      <Badge tone={attempt.assessmentType === 'post' ? 'teal' : 'brand'}>
+                        {attempt.questionnaireId === 'qn_grad_professional'
+                          ? `professional ${attempt.assessmentType}-assessment`
+                          : `${attempt.assessmentType}-assessment`}
+                      </Badge>
                       <Badge tone="neutral">v{attempt.questionnaireVersion}</Badge>
                       <span className="text-xs text-ink-subtle">{formatDate(attempt.submittedAt ?? attempt.startedAt)}</span>
                     </div>

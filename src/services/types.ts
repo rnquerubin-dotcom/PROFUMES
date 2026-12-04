@@ -19,7 +19,11 @@ export interface SignUpInput {
   lastName: string;
   institution: string;
   course: string;
-  yearLevel: number;
+  /** Fourth-year students are always recorded as year 4. */
+  yearLevel?: number;
+  userType: 'fourth_year' | 'graduate';
+  graduationYear?: number | null;
+  employmentStatus?: 'employed' | 'seeking' | 'further_study' | 'not_seeking' | null;
 }
 
 export interface QueryOptions {

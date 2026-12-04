@@ -4,20 +4,21 @@ import { useAdminData, academicFor, latestValidationFor, portfolioFor, preferred
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Select, Spinner } from '../../components/ui';
 import { downloadCSV } from '../../lib/utils';
 import { PROFICIENCY_LEVELS } from '../../shared/constants';
+import { USER_TYPE_LABELS, userTypeOf } from '../../shared/userType';
 
 export default function AdminReports() {
   const { data, loading, error } = useAdminData();
   const [course, setCourse] = useState('all');
-  const [yearLevel, setYearLevel] = useState('all');
+  const [userType, setUserType] = useState('all');
 
   const filteredProfiles = useMemo(() => {
     if (!data) return [];
     return data.profiles.filter((profile) => {
       if (course !== 'all' && profile.course !== course) return false;
-      if (yearLevel !== 'all' && String(profile.yearLevel) !== yearLevel) return false;
+      if (userType !== 'all' && userTypeOf(profile) !== userType) return false;
       return true;
     });
-  }, [data, course, yearLevel]);
+  }, [data, course, userType]);
 
   const report = useMemo(() => {
     if (!data) return null;
@@ -27,7 +28,8 @@ export default function AdminReports() {
       return {
         student: `${profile.firstName} ${profile.lastName}`,
         course: profile.course,
-        yearLevel: profile.yearLevel,
+        yearLevel: userTypeOf(profile) === 'graduate' ? 'Graduate' : `Year ${profile.yearLevel}`,
+        classification: USER_TYPE_LABELS[userTypeOf(profile)],
         average: academic.cumulativeAverage ?? '',
         units: academic.unitsIncluded,
         earned: academic.unitsEarned,
@@ -137,9 +139,10 @@ export default function AdminReports() {
             <option value="all">All courses</option>
             {[...new Set(data!.profiles.map((profile) => profile.course))].sort().map((entry) => <option key={entry} value={entry}>{entry}</option>)}
           </Select>
-          <Select value={yearLevel} onChange={(event) => setYearLevel(event.target.value)}>
-            <option value="all">All year levels</option>
-            {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>Year {level}</option>)}
+          <Select value={userType} onChange={(event) => setUserType(event.target.value)}>
+            <option value="all">All classifications</option>
+            <option value="fourth_year">{USER_TYPE_LABELS.fourth_year}</option>
+            <option value="graduate">{USER_TYPE_LABELS.graduate}</option>
           </Select>
           <div className="flex items-center text-xs text-ink-subtle">{filteredProfiles.length} student(s) included</div>
         </div>
@@ -148,9 +151,9 @@ export default function AdminReports() {
       <ReportTable
         title="Academic performance"
         description="Cumulative averages use the active grading policy."
-        headers={['Student', 'Course', 'Year', 'Average', 'Units included', 'Units earned', 'Standing', 'Excluded records']}
-        rows={report.academicRows.map((row) => [row.student, row.course, row.yearLevel, row.average, row.units, row.earned, row.standing, row.excluded])}
-        onExport={() => exportSection('academic-performance', ['Student', 'Course', 'Year', 'Average', 'Units included', 'Units earned', 'Standing', 'Excluded records'], report.academicRows.map((row) => [row.student, row.course, row.yearLevel, row.average, row.units, row.earned, row.standing, row.excluded]))}
+        headers={['Student', 'Classification', 'Course', 'Year / graduation', 'Average', 'Units included', 'Units earned', 'Standing', 'Excluded records']}
+        rows={report.academicRows.map((row) => [row.student, row.classification, row.course, row.yearLevel, row.average, row.units, row.earned, row.standing, row.excluded])}
+        onExport={() => exportSection('academic-performance', ['Student', 'Classification', 'Course', 'Year / graduation', 'Average', 'Units included', 'Units earned', 'Standing', 'Excluded records'], report.academicRows.map((row) => [row.student, row.classification, row.course, row.yearLevel, row.average, row.units, row.earned, row.standing, row.excluded]))}
       />
 
       <ReportTable

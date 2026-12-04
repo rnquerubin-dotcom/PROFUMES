@@ -7,6 +7,10 @@
 export type Role = 'student' | 'admin';
 export type AccountStatus = 'active' | 'suspended';
 
+/** PROFUMES serves two populations: final-year IT students and IT graduates. */
+export type UserType = 'fourth_year' | 'graduate';
+export type EmploymentStatus = 'employed' | 'seeking' | 'further_study' | 'not_seeking';
+
 export interface User {
   id: string;
   email: string;
@@ -36,7 +40,12 @@ export interface StudentProfile {
   address?: string | null;
   institution: string;
   course: string;
+  /** Always 4 for fourth-year students; retained for graduates as a legacy value. */
   yearLevel: number;
+  /** Classification that selects the dashboard, profile fields and assessment. */
+  userType: UserType;
+  graduationYear?: number | null;
+  employmentStatus?: EmploymentStatus | null;
   academicHistory?: string | null;
   professionalSummary?: string | null;
   careerObjective?: string | null;
@@ -117,6 +126,12 @@ export interface CompetencyDomain {
   name: string;
   description: string;
   color: string;
+  /**
+   * Core IT domain this dimension feeds when competency evidence is aggregated.
+   * Professional dimensions without a core mapping are scored and displayed but
+   * do not alter the ten-domain IT competency profile.
+   */
+  coreDomainId?: string | null;
 }
 
 export interface CompetencySkill {
@@ -160,6 +175,8 @@ export interface Questionnaire {
   id: string;
   title: string;
   description: string;
+  /** Which classification takes this questionnaire. Defaults to fourth_year. */
+  audience?: UserType;
   status: QuestionStatus;
   currentVersion: number;
   createdBy: string;
