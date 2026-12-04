@@ -92,18 +92,13 @@ app.post('/api/auth/signin', (req, res, next) => {
 
 app.post('/api/auth/signup', (req, res, next) => {
   try {
-    const { email, password, firstName, lastName, institution, course, userType, graduationYear, employmentStatus } = req.body ?? {};
+    const payload = req.body ?? {};
+    const { email, password, firstName, lastName, institution, course, userType, graduationYear, employmentStatus } = payload;
     if (!validateEmail(email)) throw new HttpError('Enter a valid email address.', 422);
+    // Validate the whole payload so classification fields cannot be dropped by destructuring.
     const registrationError = validateRegistration({
-      email,
+      ...payload,
       password: String(password ?? ''),
-      firstName,
-      lastName,
-      institution,
-      course,
-      userType,
-      graduationYear,
-      employmentStatus,
     });
     if (registrationError) throw new HttpError(registrationError, 422);
     if (userIdFromEmail(email)) throw new HttpError('An account with this email already exists.', 409);
